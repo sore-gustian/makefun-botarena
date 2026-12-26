@@ -1,0 +1,1872 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BotArena — Sealed-bid duel arena</title>
+  <style>
+    :root {
+      --bg: #0b101d;
+      --bg-elev: #12192b;
+      --bg-card: #161f35;
+      --bg-deep: #080c17;
+      --border: #253252;
+      --border-strong: #364974;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.52);
+      --teal: #14b8a6;
+      --teal-soft: rgba(20, 184, 166, 0.14);
+      --teal-border: rgba(20, 184, 166, 0.52);
+      --win: #22c55e;
+      --win-soft: rgba(34, 197, 94, 0.16);
+      --win-border: rgba(34, 197, 94, 0.6);
+      --bad: #f43f5e;
+      --bad-soft: rgba(244, 63, 94, 0.14);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 50% -10%, #172342 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    .brand h1 span {
+      color: var(--amber);
+    }
+
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--win);
+      background: var(--win-soft);
+      border: 1px solid var(--win-border);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+
+    /* Navigation Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: #fff;
+      border-color: var(--border-strong);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Rules Strip */
+    .rules-strip {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: rgba(18, 25, 43, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 12px;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Generic Controls */
+    .control-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    label.inline-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex: none;
+    }
+    .dot.amber { background: var(--amber); }
+    .dot.teal { background: var(--teal); }
+    .dot.win { background: var(--win); }
+
+    select, input[type="text"], input[type="number"] {
+      background: var(--bg-deep);
+      color: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    select:focus, input[type="text"]:focus, input[type="number"]:focus, textarea:focus {
+      border-color: var(--amber);
+    }
+
+    input.seed-input {
+      width: 78px;
+      font-family: var(--font-mono);
+      text-align: center;
+    }
+
+    .btn {
+      appearance: none;
+      background: var(--bg-card);
+      color: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.05s;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #1f2b48;
+      border-color: #4b6599;
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn.primary {
+      background: var(--amber);
+      color: #0b101d;
+      border-color: var(--amber);
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: #fbbf24;
+      border-color: #fbbf24;
+    }
+
+    .btn.win-btn {
+      background: var(--win);
+      color: #06210f;
+      border-color: var(--win);
+    }
+
+    .btn.icon-btn {
+      min-width: 34px;
+      padding: 6px 9px;
+      font-size: 13px;
+    }
+
+    .vs-pill {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .id-readout {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-family: var(--font-mono);
+    }
+
+    .id-pair {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .id-k {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .id-v {
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: 0.03em;
+    }
+
+    .id-v.hash {
+      color: var(--amber);
+    }
+
+    .id-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+    }
+
+    /* ============ ARENA STAGE ============ */
+    .arena-stage {
+      display: grid;
+      grid-template-columns: 1fr 480px 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .bot-panel {
+      background: var(--bg-elev);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bot-panel.bot-x {
+      border-color: var(--amber-border);
+      box-shadow: inset 0 3px 0 var(--amber);
+    }
+
+    .bot-panel.bot-y {
+      border-color: var(--teal-border);
+      box-shadow: inset 0 3px 0 var(--teal);
+    }
+
+    .bot-panel.winning {
+      box-shadow: inset 0 3px 0 var(--win), 0 0 24px rgba(34, 197, 94, 0.14);
+      border-color: var(--win-border);
+    }
+
+    .bot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .seat-tag {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+    }
+
+    .seat-tag.is-seat-a {
+      color: #fff;
+      border-color: var(--win-border);
+      background: var(--win-soft);
+    }
+
+    .bot-role-tag {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .bot-x .bot-role-tag { color: var(--amber); }
+    .bot-y .bot-role-tag { color: var(--teal); }
+
+    .bot-name {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+      color: #fff;
+      margin: 4px 0 0;
+    }
+
+    .bot-tagline {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 6px 0 2px;
+    }
+
+    .score-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .score-value {
+      font-size: 82px;
+      line-height: 0.96;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+    .bot-x .score-value { color: var(--amber); }
+    .bot-y .score-value { color: var(--teal); }
+
+    .score-sub {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delta-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: var(--bg-deep);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .delta-pill.plus {
+      background: var(--win-soft);
+      color: var(--win);
+      border-color: var(--win-border);
+    }
+
+    .cap-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .cap-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .cap-num {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .cap-track {
+      height: 16px;
+      border-radius: 8px;
+      background: #172036;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cap-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.2s ease;
+    }
+    .bot-x .cap-fill { background: linear-gradient(90deg, #b45309, var(--amber)); }
+    .bot-y .cap-fill { background: linear-gradient(90deg, #0f766e, var(--teal)); }
+
+    .cap-ticks {
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        to right,
+        transparent,
+        transparent calc(100% / 6 - 1px),
+        rgba(11, 16, 29, 0.5) calc(100% / 6 - 1px),
+        rgba(11, 16, 29, 0.5) calc(100% / 6)
+      );
+      pointer-events: none;
+    }
+
+    .bot-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Center Order Card */
+    .order-card {
+      background: linear-gradient(180deg, #1a2540 0%, #111829 100%);
+      border: 2px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+    }
+
+    .order-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stage-pill {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border-strong);
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    .stage-pill.leg2 {
+      border-color: var(--teal-border);
+      color: var(--teal);
+    }
+
+    .order-specs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .spec-tile {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .spec-k {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .spec-v {
+      font-size: 38px;
+      line-height: 1;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    .spec-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .size-pips {
+      display: flex;
+      gap: 3px;
+      margin-top: 2px;
+    }
+    .size-pip {
+      width: 9px;
+      height: 5px;
+      border-radius: 2px;
+      background: #24304c;
+    }
+    .size-pip.on {
+      background: #e2e8f0;
+    }
+
+    /* Bid Chips */
+    .bids-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .bid-chip {
+      background: var(--bg-deep);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 10px 9px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 118px;
+    }
+
+    .bid-chip.side-x { border-color: var(--amber-border); }
+    .bid-chip.side-y { border-color: var(--teal-border); }
+
+    .bid-chip.won {
+      border-color: var(--win);
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.16) 0%, #091512 100%);
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.2);
+    }
+
+    .bid-chip.invalid {
+      opacity: 0.78;
+      border-style: dashed;
+    }
+
+    .bid-chip-head {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .bid-chip.side-x .bid-chip-head { color: var(--amber); }
+    .bid-chip.side-y .bid-chip-head { color: var(--teal); }
+
+    .bid-chip-val {
+      font-family: var(--font-mono);
+      font-size: 46px;
+      line-height: 1;
+      font-weight: 900;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bid-chip-val.pass {
+      font-size: 24px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+    }
+
+    .bid-chip-status {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bid-chip-status.valid { color: #cbd5e1; }
+    .bid-chip-status.winner { color: var(--win); background: var(--win-soft); }
+    .bid-chip-status.invalid { color: #fda4af; background: var(--bad-soft); }
+
+    .bids-vs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--text-dim);
+    }
+
+    /* Winner Banner */
+    .winner-banner {
+      border-radius: 11px;
+      padding: 11px 14px;
+      background: var(--win-soft);
+      border: 1.5px solid var(--win-border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: center;
+    }
+
+    .winner-banner.none {
+      background: rgba(148, 163, 184, 0.1);
+      border-color: var(--border-strong);
+    }
+
+    .winner-banner.waiting {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: var(--border-strong);
+    }
+
+    .winner-headline {
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--win);
+      letter-spacing: 0.01em;
+    }
+    .winner-banner.none .winner-headline { color: #e2e8f0; }
+    .winner-banner.waiting .winner-headline { color: var(--text-muted); }
+
+    .winner-reason {
+      font-size: 12px;
+      color: #e2e8f0;
+      line-height: 1.3;
+    }
+
+    /* Duel finished banner inside center card when at step 59 */
+    .duel-final-strip {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--amber);
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      border-radius: 7px;
+      padding: 4px 10px;
+    }
+
+    /* History Strip + Mini Table */
+    .history-panel {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+
+    .strip-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .strip-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .strip-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+
+    .strip-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .strip-leg-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--text-dim);
+      width: 40px;
+      flex: none;
+    }
+
+    .order-cells {
+      display: grid;
+      grid-template-columns: repeat(30, 1fr);
+      gap: 2px;
+      flex: 1;
+    }
+
+    .order-cell {
+      appearance: none;
+      border: 1px solid #263352;
+      background: #0d1424;
+      height: 24px;
+      border-radius: 3px;
+      cursor: pointer;
+      padding: 0;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s, border-color 0.08s;
+    }
+
+    .order-cell:hover {
+      border-color: #fff;
+      transform: scaleY(1.12);
+    }
+
+    .order-cell.win-x {
+      background: rgba(245, 158, 11, 0.78);
+      border-color: var(--amber);
+      color: #0b101d;
+    }
+
+    .order-cell.win-y {
+      background: rgba(20, 184, 166, 0.78);
+      border-color: var(--teal);
+      color: #06211e;
+    }
+
+    .order-cell.win-none {
+      background: #28344e;
+      border-color: #3f4f73;
+      color: #cbd5e1;
+    }
+
+    .order-cell.current {
+      outline: 2px solid #fff;
+      outline-offset: 1px;
+      z-index: 2;
+      font-weight: 900;
+    }
+
+    .recent-table-wrap {
+      overflow: hidden;
+    }
+
+    table.compact {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.compact th {
+      text-align: left;
+      padding: 3px 6px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+    }
+
+    table.compact td {
+      padding: 4px 6px;
+      border-bottom: 1px solid rgba(37, 50, 82, 0.55);
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    table.compact tr.active-row {
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    table.compact tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* ============ REPLAY SCREEN ============ */
+    .replay-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      background: linear-gradient(90deg, #101a31 0%, #15213d 100%);
+      border: 2px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 12px 22px;
+    }
+
+    .replay-big-id {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+
+    .replay-big-label {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .replay-big-value {
+      font-family: var(--font-mono);
+      font-size: 48px;
+      line-height: 1;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 0.02em;
+    }
+
+    .replay-big-value.hash {
+      color: var(--amber);
+    }
+
+    .replay-scrubber {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"].order-slider {
+      flex: 1;
+      accent-color: var(--amber);
+      height: 8px;
+      cursor: pointer;
+    }
+
+    .replay-grid {
+      display: grid;
+      grid-template-columns: 1fr 290px 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .replay-seat-card {
+      background: var(--bg-elev);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .replay-seat-card.side-x { border-color: var(--amber-border); }
+    .replay-seat-card.side-y { border-color: var(--teal-border); }
+    .replay-seat-card.winner { border-color: var(--win); box-shadow: 0 0 22px rgba(34, 197, 94, 0.15); }
+
+    .replay-bid-display {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .replay-bid-num {
+      font-family: var(--font-mono);
+      font-size: 56px;
+      line-height: 1;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .validity-badge {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .validity-badge.valid { background: var(--win-soft); color: var(--win); border: 1px solid var(--win-border); }
+    .validity-badge.pass { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid var(--border-strong); }
+    .validity-badge.invalid { background: var(--bad-soft); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
+
+    .replay-reason-box {
+      background: var(--win-soft);
+      border: 2px solid var(--win-border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .replay-reason-box.none {
+      background: rgba(148, 163, 184, 0.1);
+      border-color: var(--border-strong);
+    }
+
+    .replay-reason-title {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--win);
+    }
+    .replay-reason-box.none .replay-reason-title { color: #e2e8f0; }
+
+    .replay-reason-text {
+      font-size: 15px;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* ============ LEADERBOARD / TABLES ============ */
+    .panel {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: 0.01em;
+    }
+
+    .panel-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.data-table th {
+      text-align: left;
+      padding: 9px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border-strong);
+      background: rgba(8, 12, 23, 0.5);
+    }
+
+    table.data-table th.num, table.data-table td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+    }
+
+    table.data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(37, 50, 82, 0.7);
+      color: #e2e8f0;
+    }
+
+    table.data-table tr:last-child td { border-bottom: none; }
+
+    table.data-table tr.rank-1 td {
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      font-weight: 900;
+      font-size: 13px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .rank-badge.r1 { background: var(--amber); color: #0b101d; border-color: var(--amber); }
+    .rank-badge.r2 { background: #cbd5e1; color: #0b101d; border-color: #cbd5e1; }
+    .rank-badge.r3 { background: #b45309; color: #fff; border-color: #b45309; }
+
+    .pts-big {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--win);
+    }
+
+    /* Results matrix */
+    table.matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.matrix th, table.matrix td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    table.matrix th {
+      background: var(--bg-deep);
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    table.matrix td.diag {
+      background: #0a0f1d;
+      color: var(--text-dim);
+    }
+
+    table.matrix td.pos { background: rgba(34, 197, 94, 0.14); color: #bbf7d0; }
+    table.matrix td.neg { background: rgba(244, 63, 94, 0.14); color: #fecdd3; }
+    table.matrix td.even { background: rgba(148, 163, 184, 0.1); color: #e2e8f0; }
+
+    .cell-wdl { font-weight: 800; font-family: var(--font-mono); font-size: 13px; }
+    .cell-diff { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    /* ============ COMPARE SCREEN ============ */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 32px;
+      line-height: 1.05;
+      font-weight: 900;
+      color: #fff;
+    }
+    .kpi-val.amber { color: var(--amber); }
+    .kpi-val.teal { color: var(--teal); }
+    .kpi-val.pos { color: var(--win); }
+    .kpi-val.neg { color: #fb7185; }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .diff-pos { color: var(--win); font-weight: 800; }
+    .diff-neg { color: #fb7185; font-weight: 800; }
+    .diff-zero { color: var(--text-muted); font-weight: 700; }
+
+    .changed-scroll {
+      max-height: 290px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg-deep);
+    }
+
+    .change-tag {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+    }
+    .change-tag.winner { background: var(--amber-soft); color: var(--amber); }
+    .change-tag.both { background: var(--win-soft); color: var(--win); }
+
+    /* ============ DEVELOPER SCREEN ============ */
+    .dev-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    pre.code-block {
+      margin: 0;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      overflow-x: auto;
+    }
+
+    textarea.json-box {
+      width: 100%;
+      min-height: 190px;
+      background: var(--bg-deep);
+      color: #e2e8f0;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.4;
+      resize: vertical;
+    }
+
+    .status-msg {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 7px;
+      display: none;
+    }
+    .status-msg.ok { display: block; background: var(--win-soft); color: var(--win); border: 1px solid var(--win-border); }
+    .status-msg.err { display: block; background: var(--bad-soft); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
+
+    .text-amber { color: var(--amber); }
+    .text-teal { color: var(--teal); }
+    .text-win { color: var(--win); }
+    .text-muted { color: var(--text-muted); }
+    .mono { font-family: var(--font-mono); }
+
+    .replay-mini-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .mini-stat {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .mini-stat .k { font-size: 10px; font-weight: 800; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+    .mini-stat .v { font-family: var(--font-mono); font-size: 20px; font-weight: 900; color: #fff; margin-top: 2px; }
+
+    .dev-fields {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      font-size: 12px;
+    }
+    .dev-field {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 9px;
+      color: var(--text-muted);
+    }
+    .dev-field code { color: var(--amber); font-family: var(--font-mono); font-weight: 700; }
+
+    .file-btn {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+    }
+    .file-btn input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-row">
+          <h1>BOT<span>ARENA</span></h1>
+          <span class="brand-badge">Deterministic · Offline</span>
+        </div>
+        <p class="brand-sub">Sealed-bid duel arena - 30 orders, 2 legs, replay every loss</p>
+      </div>
+      <nav class="tabs" aria-label="Screens">
+        <button class="tab-btn active" data-tab="arena">Arena</button>
+        <button class="tab-btn" data-tab="replay">Replay</button>
+        <button class="tab-btn" data-tab="leaderboard">Leaderboard</button>
+        <button class="tab-btn" data-tab="compare">Compare</button>
+        <button class="tab-btn" data-tab="developer">Developer</button>
+      </nav>
+    </header>
+
+    <!-- RULES STRIP (VISIBLE ON EVERY SCREEN) -->
+    <div class="rules-strip">
+      30 orders - 24 capacity - cost 3/unit - lowest valid bid wins - tie to Seat A - seats swap for leg 2
+    </div>
+
+    <!-- ============ SCREEN 1: ARENA ============ -->
+    <section id="screen-arena" class="screen active">
+      <div class="control-bar">
+        <div class="control-group">
+          <label class="inline-label"><span class="dot amber"></span>
+            <select id="arena-bot-x" aria-label="Bot A"></select>
+          </label>
+          <span class="vs-pill">vs</span>
+          <label class="inline-label"><span class="dot teal"></span>
+            <select id="arena-bot-y" aria-label="Bot B"></select>
+          </label>
+          <label class="inline-label">Seed
+            <input id="arena-seed" class="seed-input" type="text" value="42" aria-label="Seed">
+          </label>
+          <button id="arena-new-btn" class="btn primary">New duel</button>
+        </div>
+
+        <div class="control-group">
+          <button id="arena-reset-btn" class="btn icon-btn" title="Reset to first order">⏮</button>
+          <button id="arena-prev-btn" class="btn icon-btn" title="Step back">◀</button>
+          <button id="arena-play-btn" class="btn win-btn">▶ Play</button>
+          <button id="arena-next-btn" class="btn icon-btn" title="Step forward">▶</button>
+        </div>
+
+        <div class="id-readout" aria-label="Seed and duel log hash">
+          <div class="id-pair"><span class="id-k">Seed</span><span id="arena-seed-display" class="id-v">42</span></div>
+          <div class="id-sep"></div>
+          <div class="id-pair"><span class="id-k">Hash</span><span id="arena-hash-display" class="id-v hash">------------</span></div>
+        </div>
+      </div>
+
+      <div class="arena-stage">
+        <!-- Bot X Panel (Amber) -->
+        <aside id="arena-panel-x" class="bot-panel bot-x">
+          <div>
+            <div class="bot-head">
+              <span class="bot-role-tag">Bot A · Amber</span>
+              <span id="arena-seat-x" class="seat-tag is-seat-a">Seat A · Tie-break</span>
+            </div>
+            <div id="arena-name-x" class="bot-name">Marge</div>
+            <div id="arena-tag-x" class="bot-tagline">Margin protector</div>
+          </div>
+
+          <div class="score-block">
+            <div class="score-label">Total Score</div>
+            <div id="arena-score-x" class="score-value">0</div>
+            <div class="score-sub">
+              <span id="arena-legs-x">L1: 0 · L2: —</span>
+              <span id="arena-delta-x" class="delta-pill">+0</span>
+            </div>
+          </div>
+
+          <div class="cap-section">
+            <div class="cap-header">
+              <span>Capacity Left</span>
+              <span id="arena-cap-x-text" class="cap-num">24 / 24</span>
+            </div>
+            <div class="cap-track">
+              <div id="arena-cap-x-fill" class="cap-fill" style="width:100%"></div>
+              <div class="cap-ticks"></div>
+            </div>
+          </div>
+
+          <div class="bot-foot">
+            <span id="arena-wins-x">Won: 0 orders</span>
+            <span id="arena-lastbid-x">Last bid: —</span>
+          </div>
+        </aside>
+
+        <!-- Center Order Card -->
+        <main class="order-card">
+          <div class="order-top">
+            <span id="arena-leg-pill" class="stage-pill">Leg 1 of 2</span>
+            <span id="arena-order-pill" class="stage-pill">Order 1 / 30</span>
+          </div>
+
+          <div class="order-specs">
+            <div class="spec-tile">
+              <span class="spec-k">Size</span>
+              <span id="arena-spec-size" class="spec-v">1</span>
+              <div id="arena-size-pips" class="size-pips"></div>
+            </div>
+            <div class="spec-tile">
+              <span class="spec-k">Cost</span>
+              <span id="arena-spec-cost" class="spec-v">3</span>
+              <span class="spec-sub">3 pts / unit</span>
+            </div>
+            <div class="spec-tile">
+              <span class="spec-k">Ceiling</span>
+              <span id="arena-spec-ceiling" class="spec-v">18</span>
+              <span class="spec-sub">max valid bid</span>
+            </div>
+          </div>
+
+          <div class="bids-row">
+            <div id="arena-bid-chip-x" class="bid-chip side-x">
+              <span id="arena-chip-label-x" class="bid-chip-head">Seat A · Marge</span>
+              <span id="arena-chip-val-x" class="bid-chip-val">—</span>
+              <span id="arena-chip-status-x" class="bid-chip-status">pending</span>
+            </div>
+            <div class="bids-vs">VS</div>
+            <div id="arena-bid-chip-y" class="bid-chip side-y">
+              <span id="arena-chip-label-y" class="bid-chip-head">Seat B · Taktik v2</span>
+              <span id="arena-chip-val-y" class="bid-chip-val">—</span>
+              <span id="arena-chip-status-y" class="bid-chip-status">pending</span>
+            </div>
+          </div>
+
+          <div id="arena-winner-banner" class="winner-banner">
+            <div id="arena-winner-headline" class="winner-headline">Ready to duel</div>
+            <div id="arena-winner-reason" class="winner-reason">Press Play or Step to reveal each order.</div>
+          </div>
+          <div id="arena-final-strip" class="duel-final-strip" style="display:none;"></div>
+        </main>
+
+        <!-- Bot Y Panel (Teal) -->
+        <aside id="arena-panel-y" class="bot-panel bot-y">
+          <div>
+            <div class="bot-head">
+              <span class="bot-role-tag">Bot B · Teal</span>
+              <span id="arena-seat-y" class="seat-tag">Seat B</span>
+            </div>
+            <div id="arena-name-y" class="bot-name">Taktik v2</div>
+            <div id="arena-tag-y" class="bot-tagline">Ceiling-aware tactics</div>
+          </div>
+
+          <div class="score-block">
+            <div class="score-label">Total Score</div>
+            <div id="arena-score-y" class="score-value">0</div>
+            <div class="score-sub">
+              <span id="arena-legs-y">L1: 0 · L2: —</span>
+              <span id="arena-delta-y" class="delta-pill">+0</span>
+            </div>
+          </div>
+
+          <div class="cap-section">
+            <div class="cap-header">
+              <span>Capacity Left</span>
+              <span id="arena-cap-y-text" class="cap-num">24 / 24</span>
+            </div>
+            <div class="cap-track">
+              <div id="arena-cap-y-fill" class="cap-fill" style="width:100%"></div>
+              <div class="cap-ticks"></div>
+            </div>
+          </div>
+
+          <div class="bot-foot">
+            <span id="arena-wins-y">Won: 0 orders</span>
+            <span id="arena-lastbid-y">Last bid: —</span>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Order Strip + Recent Log Table -->
+      <div class="history-panel">
+        <div class="strip-box">
+          <div class="strip-header">
+            <span>Order Timeline (Click any order to jump)</span>
+            <span class="strip-legend">
+              <span><i class="dot amber"></i> <span id="legend-x">Bot A</span></span>
+              <span><i class="dot teal"></i> <span id="legend-y">Bot B</span></span>
+              <span><i class="dot" style="background:#3f4f73"></i> None</span>
+            </span>
+          </div>
+          <div class="strip-row">
+            <span class="strip-leg-label">LEG 1</span>
+            <div id="arena-strip-1" class="order-cells"></div>
+          </div>
+          <div class="strip-row">
+            <span class="strip-leg-label">LEG 2</span>
+            <div id="arena-strip-2" class="order-cells"></div>
+          </div>
+        </div>
+
+        <div class="recent-table-wrap">
+          <div class="strip-header" style="margin-bottom:4px;">
+            <span>Recent Orders</span>
+            <span id="arena-progress-text" class="mono">0 / 60</span>
+          </div>
+          <table class="compact">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Sz / Ceil</th>
+                <th>Bids (X / Y)</th>
+                <th>Winner</th>
+                <th style="text-align:right">Pts</th>
+              </tr>
+            </thead>
+            <tbody id="arena-recent-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SCREEN 2: REPLAY ============ -->
+    <section id="screen-replay" class="screen">
+      <div class="replay-hero">
+        <div class="replay-big-id">
+          <span class="replay-big-label">Seed</span>
+          <span id="replay-big-seed" class="replay-big-value">42</span>
+        </div>
+        <div class="replay-big-id">
+          <span class="replay-big-label">Log Hash</span>
+          <span id="replay-big-hash" class="replay-big-value hash">------------</span>
+        </div>
+      </div>
+
+      <div class="control-bar">
+        <div class="control-group">
+          <label class="inline-label"><span class="dot amber"></span>
+            <select id="replay-bot-x"></select>
+          </label>
+          <span class="vs-pill">vs</span>
+          <label class="inline-label"><span class="dot teal"></span>
+            <select id="replay-bot-y"></select>
+          </label>
+          <label class="inline-label">Seed
+            <input id="replay-seed" class="seed-input" type="text" value="42">
+          </label>
+          <button id="replay-load-btn" class="btn primary">Load duel</button>
+          <button id="replay-open-current-btn" class="btn">Open current duel</button>
+        </div>
+        <div class="control-group">
+          <span id="replay-duel-summary" class="mono text-muted" style="font-size:12.5px;font-weight:700;"></span>
+        </div>
+      </div>
+
+      <div class="replay-scrubber">
+        <div class="scrubber-row">
+          <button id="replay-prev-btn" class="btn">◀ Prev</button>
+          <input id="replay-slider" class="order-slider" type="range" min="0" max="59" value="0" aria-label="Order scrubber">
+          <button id="replay-next-btn" class="btn">Next ▶</button>
+          <button id="replay-leg1-btn" class="btn">Leg 1</button>
+          <button id="replay-leg2-btn" class="btn">Leg 2</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--text-muted);">
+          <span id="replay-step-label" class="mono" style="color:#fff;">Leg 1 · Order 1 of 30</span>
+          <span id="replay-outcome-tag" class="mono"></span>
+        </div>
+      </div>
+
+      <div class="replay-grid">
+        <div id="replay-card-x" class="replay-seat-card side-x">
+          <div class="bot-head">
+            <span id="replay-name-x" class="bot-name" style="font-size:24px;margin:0;">Marge</span>
+            <span id="replay-seat-x" class="seat-tag is-seat-a">Seat A</span>
+          </div>
+          <div class="replay-bid-display">
+            <span id="replay-bid-x" class="replay-bid-num">14</span>
+            <span id="replay-valid-x" class="validity-badge valid">Valid</span>
+          </div>
+          <div id="replay-reason-x" class="text-muted" style="font-size:13px;min-height:20px;"></div>
+          <div class="replay-mini-stats">
+            <div class="mini-stat"><div class="k">Cap Before→After</div><div id="replay-cap-x" class="v" style="font-size:16px;">24→20</div></div>
+            <div class="mini-stat"><div class="k">Pts Earned</div><div id="replay-pts-x" class="v">+2</div></div>
+            <div class="mini-stat"><div class="k">Total Score</div><div id="replay-tot-x" class="v">2</div></div>
+          </div>
+        </div>
+
+        <div class="order-card" style="padding:14px;">
+          <div class="order-top" style="justify-content:center;">
+            <span id="replay-center-pill" class="stage-pill">Leg 1 · Order #1</span>
+          </div>
+          <div class="order-specs" style="grid-template-columns:1fr;gap:8px;">
+            <div class="spec-tile" style="flex-direction:row;justify-content:space-between;padding:9px 14px;">
+              <span class="spec-k">Order Size</span>
+              <span id="replay-size" class="spec-v" style="font-size:28px;">4</span>
+            </div>
+            <div class="spec-tile" style="flex-direction:row;justify-content:space-between;padding:9px 14px;">
+              <span class="spec-k">Min Cost (3/u)</span>
+              <span id="replay-cost" class="spec-v" style="font-size:28px;">12</span>
+            </div>
+            <div class="spec-tile" style="flex-direction:row;justify-content:space-between;padding:9px 14px;">
+              <span class="spec-k">Price Ceiling</span>
+              <span id="replay-ceiling" class="spec-v" style="font-size:28px;">17</span>
+            </div>
+          </div>
+          <div style="text-align:center;font-size:12px;color:var(--text-muted);font-weight:600;">
+            Valid bid range: <span id="replay-range" class="mono" style="color:#fff;">13 – 17</span>
+          </div>
+        </div>
+
+        <div id="replay-card-y" class="replay-seat-card side-y">
+          <div class="bot-head">
+            <span id="replay-name-y" class="bot-name" style="font-size:24px;margin:0;">Taktik v2</span>
+            <span id="replay-seat-y" class="seat-tag">Seat B</span>
+          </div>
+          <div class="replay-bid-display">
+            <span id="replay-bid-y" class="replay-bid-num">15</span>
+            <span id="replay-valid-y" class="validity-badge valid">Valid</span>
+          </div>
+          <div id="replay-reason-y" class="text-muted" style="font-size:13px;min-height:20px;"></div>
+          <div class="replay-mini-stats">
+            <div class="mini-stat"><div class="k">Cap Before→After</div><div id="replay-cap-y" class="v" style="font-size:16px;">24→24</div></div>
+            <div class="mini-stat"><div class="k">Pts Earned</div><div id="replay-pts-y" class="v">+0</div></div>
+            <div class="mini-stat"><div class="k">Total Score</div><div id="replay-tot-y" class="v">0</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="replay-reason-box" class="replay-reason-box">
+        <div id="replay-reason-title" class="replay-reason-title">Order won</div>
+        <div id="replay-reason-text" class="replay-reason-text"></div>
+      </div>
+    </section>
+
+    <!-- ============ SCREEN 3: LEADERBOARD ============ -->
+    <section id="screen-leaderboard" class="screen">
+      <div class="panel">
+        <div class="panel-title-row">
+          <h2 class="panel-title">Round-Robin Standings</h2>
+          <span id="lb-meta" class="panel-meta">Computing live...</span>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:60px;">Rank</th>
+              <th>Bot</th>
+              <th class="num">Duels</th>
+              <th class="num">W</th>
+              <th class="num">D</th>
+              <th class="num">L</th>
+              <th class="num">League Pts</th>
+              <th class="num">Avg Score / Duel</th>
+              <th class="num">Score Diff</th>
+            </tr>
+          </thead>
+          <tbody id="lb-standings-body"></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title-row">
+          <h2 class="panel-title">Head-to-Head Results Matrix (Row vs Column)</h2>
+          <span class="panel-meta">Each cell: W-D-L across fixed seed set · net score diff (both seats per seed)</span>
+        </div>
+        <table id="lb-matrix" class="matrix"></table>
+      </div>
+    </section>
+
+    <!-- ============ SCREEN 4: COMPARE ============ -->
+    <section id="screen-compare" class="screen">
+      <div class="control-bar">
+        <div class="control-group">
+          <label class="inline-label"><span class="dot amber"></span>Version X
+            <select id="cmp-bot-x"></select>
+          </label>
+          <span class="vs-pill">vs</span>
+          <label class="inline-label"><span class="dot teal"></span>Version Y
+            <select id="cmp-bot-y"></select>
+          </label>
+          <button id="cmp-run-btn" class="btn primary">Run comparison</button>
+        </div>
+        <div class="control-group">
+          <span id="cmp-meta" class="mono text-muted" style="font-size:12px;"></span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span id="cmp-kpi-label-x" class="kpi-label">Version X Total</span>
+          <span id="cmp-kpi-x" class="kpi-val amber">0</span>
+          <span id="cmp-kpi-rec-x" class="kpi-sub">0W-0D-0L</span>
+        </div>
+        <div class="kpi-card">
+          <span id="cmp-kpi-label-y" class="kpi-label">Version Y Total</span>
+          <span id="cmp-kpi-y" class="kpi-val teal">0</span>
+          <span id="cmp-kpi-rec-y" class="kpi-sub">0W-0D-0L</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Score Diff (Y − X)</span>
+          <span id="cmp-kpi-diff" class="kpi-val pos">+0</span>
+          <span id="cmp-kpi-diff-sub" class="kpi-sub">vs same 3 opponents</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Changed Orders</span>
+          <span id="cmp-kpi-changed" class="kpi-val">0</span>
+          <span id="cmp-kpi-orders-sub" class="kpi-sub">out of 0 plays</span>
+        </div>
+      </div>
+
+      <div class="panel" style="padding:10px 14px;">
+        <div class="panel-title-row">
+          <h2 class="panel-title">Per-Opponent Breakdown</h2>
+          <span class="panel-meta">Same 3 opponents · same seeds · seats swapped each duel</span>
+        </div>
+        <table class="data-table" style="font-size:13px;">
+          <thead>
+            <tr>
+              <th>Opponent</th>
+              <th class="num">Duels</th>
+              <th id="cmp-th-x" class="num">X Score</th>
+              <th id="cmp-th-y" class="num">Y Score</th>
+              <th class="num">Diff (Y−X)</th>
+              <th class="num">X W-D-L</th>
+              <th class="num">Y W-D-L</th>
+              <th class="num">Changed</th>
+            </tr>
+          </thead>
+          <tbody id="cmp-opp-body"></tbody>
+        </table>
+      </div>
+
+      <div class="panel" style="padding:10px 14px;">
+        <div class="panel-title-row">
+          <h2 class="panel-title">Changed Orders</h2>
+          <div class="control-group">
+            <select id="cmp-filter-opp" style="padding:4px 8px;font-size:12px;">
+              <option value="all">All opponents</option>
+            </select>
+            <select id="cmp-filter-type" style="padding:4px 8px;font-size:12px;">
+              <option value="all">All changes</option>
+              <option value="winner">Winner changed</option>
+              <option value="points">Points only</option>
+            </select>
+            <span id="cmp-changed-count" class="panel-meta"></span>
+          </div>
+        </div>
+        <div class="changed-scroll">
+          <table class="data-table" style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th>Opponent</th>
+                <th class="num">Seed</th>
+                <th class="num">Leg</th>
+                <th class="num">Ord</th>
+                <th class="num">Sz/Ceil</th>
+                <th class="num">Bid X→Y</th>
+                <th>Change</th>
+                <th>What Changed</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-changed-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SCREEN 5: DEVELOPER ============ -->
+    <section id="screen-developer" class="screen">
+      <div class="dev-grid">
+        <div class="panel">
+          <h2 class="panel-title">Bot Interface &amp; Adding a Bot</h2>
+          <p class="text-muted" style="margin:0;font-size:13px;line-height:1.45;">
+            Each bot is a pure deterministic function <code>bot(state)</code> returning an integer bid
+            (<code>cost + 1</code> to <code>ceiling</code>) or <code>null</code> to pass. Never use <code>Math.random()</code>.
+          </p>
+          <div class="dev-fields">
+            <div class="dev-field"><code>orderIndex</code> 0..29</div>
+            <div class="dev-field"><code>ordersLeft</code> 30..1</div>
+            <div class="dev-field"><code>size</code> 1..5 units</div>
+            <div class="dev-field"><code>ceiling</code> 8..28 pts</div>
+            <div class="dev-field"><code>cost</code> 3 × size</div>
+            <div class="dev-field"><code>myCapacity</code> 0..24</div>
+            <div class="dev-field"><code>myScore</code> leg score</div>
+            <div class="dev-field"><code>leg</code> 1 or 2</div>
+          </div>
+          <pre class="code-block">// Add your function in game/src/bots.js
+export function cautiousBot(state) {
+  if (state.myCapacity &lt; state.size) return null;
+  const margin = state.ceiling - state.cost;
+  if (margin &lt; 3) return null;
+  // Bid halfway between cost and ceiling
+  return state.cost + Math.max(1, Math.round(margin * 0.5));
+}
+
+// Then append an entry to the BOTS array:
+// { id: 'cautious', name: 'Cautious', tagline: 'Balanced',
+//   description: 'Midpoint margin bidder.', fn: cautiousBot }</pre>
+          <p class="text-muted" style="margin:0;font-size:12.5px;">
+            Steps: (1) Edit <code>game/src/bots.js</code>, (2) append to <code>BOTS</code>, (3) reload the page — it automatically appears in Arena, Replay, Leaderboard, and Compare.
+          </p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title-row">
+            <h2 class="panel-title">Export Current Duel Log (JSON)</h2>
+            <div class="control-group">
+              <button id="dev-refresh-export-btn" class="btn">Refresh</button>
+              <button id="dev-copy-btn" class="btn">Copy JSON</button>
+              <button id="dev-download-btn" class="btn primary">Download .json</button>
+            </div>
+          </div>
+          <textarea id="dev-export-box" class="json-box" readonly aria-label="Exported duel log JSON"></textarea>
+
+          <div class="panel-title-row" style="margin-top:4px;">
+            <h2 class="panel-title">Import Duel Log into Replay</h2>
+            <div class="control-group">
+              <label class="btn file-btn">Load .json file
+                <input id="dev-import-file" type="file" accept=".json,application/json">
+              </label>
+              <button id="dev-import-btn" class="btn win-btn">Import &amp; Open Replay</button>
+            </div>
+          </div>
+          <textarea id="dev-import-box" class="json-box" style="min-height:110px;" placeholder="Paste an exported BotArena duel log JSON here..." aria-label="Import duel log JSON"></textarea>
+          <div id="dev-import-status" class="status-msg"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
