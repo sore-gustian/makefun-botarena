@@ -1,0 +1,6 @@
+[
+  { "file": "1-arena.png", "query": "?shot=arena&seed=42" },
+  { "file": "2-replay.png", "query": "?shot=replay&seed=42" },
+  { "file": "3-leaderboard.png", "query": "?shot=leaderboard" },
+  { "file": "4-compare.png", "query": "?shot=compare" }
+]
